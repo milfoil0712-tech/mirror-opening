@@ -50,18 +50,24 @@ function draw(res){let {p,g,w,h,a}=res,f=m.f,ratio=(f.r-f.l)/(f.b-f.t),dw=Math.m
 function call(x,y,n,v,i,ax,ay){let color=v<-.00001?'#bd2323':v<m.c[i]-.00001?'#a96508':'#087c40';return `<path d="M${i<2?x+(i===0?25:-25):x} ${i<2?y:y+(i===2?15:-15)}L${ax} ${ay}" stroke="${color}" fill="none"/><circle cx="${ax}" cy="${ay}" r="1.7" fill="${color}"/><rect x="${x-25}" y="${y-15}" width="50" height="30" rx="5" fill="white" stroke="${color}"/>`+txt(x,y-3,n,color,8.5)+txt(x,y+10,fmt(v),color,12)}
 for(let j=0;j<3;j++){let z=j/2,yy=[yt+3,155,yb-3][j],cy=[110,155,200][j],xx=[xl+8,180,xr-8][j];svg+=call(26,cy,['左上','左中央','左下'][j],g[0][j],0,mid(l[j],px[0]+z*(px[3]-px[0])),yy)+call(334,cy,['右上','右中央','右下'][j],g[1][j],1,mid(r[j],px[1]+z*(px[2]-px[1])),yy)+call([102,180,258][j],36,['天井左','天井中央','天井右'][j],g[2][j],2,xx,mid(t[j],py[0]+z*(py[1]-py[0])))+call([102,180,258][j],269,['床左','床中央','床右'][j],g[3][j],3,xx,mid(b[j],py[3]+z*(py[2]-py[3])))}$('diagram').innerHTML=svg+txt(180,299,m.mode==='rect'?'直角鏡｜隙間寸法 mm':'異形鏡｜参考形状','#536477',10)+'</svg>'}
 function drawOrder(res){
- const {p,w,h,a,edges,diags,mode}=res, q=bounds(p), scale=Math.min(234/(q.r-q.l),130/(q.b-q.t));
- const v=p.map(t=>({x:175+(t.x-mid(q.l,q.r))*scale,y:150+(t.y-mid(q.t,q.b))*scale}));
+ const {p,w,h,a,edges,diags,mode}=res, q=bounds(p);
+ // Use one common scale for X and Y. Never enlarge slope deviations or impose a minimum polygon width/height.
+ const shape=mode==='shape', bw=q.r-q.l,bh=q.b-q.t;
+ const scale=Math.min((shape?248:234)/bw,(shape?270:130)/bh);
+ const drawingH=bh*scale, centerY=shape?92+drawingH/2:150;
+ const sheetH=shape?Math.max(250,Math.ceil(92+drawingH+105)):310;
+ const v=p.map(t=>({x:175+(t.x-mid(q.l,q.r))*scale,y:centerY+(t.y-mid(q.t,q.b))*scale}));
  const l=min(v.map(t=>t.x)),r=max(v.map(t=>t.x)),top=min(v.map(t=>t.y)),bottom=max(v.map(t=>t.y));
  const txt=(x,y,t,size=12,color='#0758c5',anchor='middle')=>`<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" font-weight="700" fill="${color}">${t}</text>`;
- let svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 310" font-family="sans-serif" role="img" aria-label="鏡単体の手配図 W ${w} H ${h} mm"><defs><marker id="orderArrow" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto-start-reverse"><path d="M0 0L5 2.5L0 5Z" fill="#0758c5"/></marker></defs><rect x="1" y="1" width="358" height="308" rx="10" fill="#fff" stroke="#dce5ef"/>`;
+ let svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${sheetH}" preserveAspectRatio="xMidYMid meet" font-family="sans-serif" role="img" aria-label="鏡単体の手配図 W ${w} H ${h} mm"><defs><marker id="orderArrow" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto-start-reverse"><path d="M0 0L5 2.5L0 5Z" fill="#0758c5"/></marker></defs><rect x="1" y="1" width="358" height="${sheetH-2}" rx="10" fill="#fff" stroke="#dce5ef"/>`;
  svg+=txt(180,21,mode==='rect'?'直角鏡｜手配図':'異形鏡｜参考手配図',14,'#203248');
- svg+=`<polygon points="${v.map(t=>t.x+','+t.y).join(' ')}" fill="#d8eef9" stroke="#0758c5" stroke-width="1.8"/><g stroke="#0758c5" stroke-width="1" fill="none"><path d="M${l} ${top-3}V45 M${r} ${top-3}V45 M${r+3} ${top}H315 M${r+3} ${bottom}H315" stroke-dasharray="3 2"/><path d="M${l} 49H${r}" marker-start="url(#orderArrow)" marker-end="url(#orderArrow)"/><path d="M311 ${top}V${bottom}" marker-start="url(#orderArrow)" marker-end="url(#orderArrow)"/></g>`;
- svg+=txt(175,40,`W ${w}`,17)+`<g transform="translate(326 150) rotate(-90)">${txt(0,0,`H ${h}`,17)}</g>`;
+ const leftV=v.reduce((a,b)=>a.x<=b.x?a:b),rightV=v.reduce((a,b)=>a.x>=b.x?a:b),topV=v.reduce((a,b)=>a.y<=b.y?a:b),bottomV=v.reduce((a,b)=>a.y>=b.y?a:b);
+ svg+=`<polygon points="${v.map(t=>t.x+','+t.y).join(' ')}" fill="#d8eef9" stroke="#0758c5" stroke-width="1.8"/><g stroke="#0758c5" stroke-width="1" fill="none"><path d="M${l} ${shape?leftV.y:top-3}V45 M${r} ${shape?rightV.y:top-3}V45 M${shape?topV.x:r+3} ${top}H315 M${shape?bottomV.x:r+3} ${bottom}H315" stroke-dasharray="3 2"/><path d="M${l} 49H${r}" marker-start="url(#orderArrow)" marker-end="url(#orderArrow)"/><path d="M311 ${top}V${bottom}" marker-start="url(#orderArrow)" marker-end="url(#orderArrow)"/></g>`;
+ svg+=txt(175,40,`W ${w}`,17)+`<g transform="translate(326 ${centerY}) rotate(-90)">${txt(0,0,`H ${h}`,17)}</g>`;
  // Outside corner leaders keep angle labels legible for wide or narrow mirrors.
- const labels=[{x:49,y:66},{x:268,y:66},{x:268,y:239},{x:49,y:239}];
+ const labels=shape?[{x:49,y:top-15},{x:275,y:top-15},{x:275,y:bottom+24},{x:49,y:bottom+24}]:[{x:49,y:66},{x:268,y:66},{x:268,y:239},{x:49,y:239}];
  v.forEach((t,i)=>{const b=labels[i],s=i<2?1:-1;svg+=`<path d="M${t.x} ${t.y}L${b.x} ${b.y+s*5}" stroke="#46667e" stroke-width=".9" fill="none"/><circle cx="${t.x}" cy="${t.y}" r="2" fill="#0758c5"/>`+txt(b.x,b.y,fmt(a[i])+'°',12,'#203248')});
- svg+=txt(180,274,`W ${w} × H ${h} mm`,19)+txt(180,295,mode==='rect'?'寸法 mm ／ 四隅 90°':'W・H は最大外形寸法（mm）',11,'#536477')+'</svg>';
+ svg+=txt(180,sheetH-36,`W ${w} × H ${h} mm`,19)+txt(180,sheetH-15,mode==='rect'?'寸法 mm ／ 四隅 90°':'縦横同一縮尺 ／ W・H は最大外形寸法（mm）',11,'#536477')+'</svg>';
  $('orderDiagram').innerHTML=svg;
  $('orderExtras').innerHTML=mode==='shape'?`<div class="order-sub">四辺の長さ・対角（mm）</div><div class="g3">${edges.concat(diags).map((n,i)=>`<div class="metric">${['上辺','右辺','下辺','左辺','対角 左上–右下','対角 右上–左下'][i]}<b>${fmt(n)}</b></div>`).join('')}</div>`:'';
 }
